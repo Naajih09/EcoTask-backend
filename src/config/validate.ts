@@ -6,6 +6,10 @@ const baseEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number().default(3000),
   DATABASE_URL: z.string().url(),
+  DATABASE_CONNECTION_LIMIT: z.coerce.number().int().min(1).max(50).default(5),
+  DATABASE_POOL_TIMEOUT_SECONDS: z.coerce.number().int().min(1).max(60).default(10),
+  DATABASE_PROCESS_COUNT: z.coerce.number().int().min(1).max(100).default(1),
+  DATABASE_MAX_CONNECTIONS: z.coerce.number().int().min(1).max(10_000).optional(),
   REDIS_URL: z.string().url().default('redis://localhost:6379'),
   PROOF_VERIFICATION_QUEUE_COMPLETED_RETENTION_COUNT: z.coerce
     .number()

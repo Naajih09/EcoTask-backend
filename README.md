@@ -198,6 +198,10 @@ LOG_LEVEL=info
 
 # Database
 DATABASE_URL=postgresql://user:password@localhost:5432/ecotask
+DATABASE_CONNECTION_LIMIT=5
+DATABASE_POOL_TIMEOUT_SECONDS=10
+DATABASE_PROCESS_COUNT=1
+# DATABASE_MAX_CONNECTIONS=90
 
 # Redis
 REDIS_URL=redis://localhost:6379
@@ -238,6 +242,34 @@ NOTIFICATION_EMAIL_FROM=EcoTask <no-reply@ecotask.network>
 # Community validation
 VALIDATOR_ASSIGNMENT_COUNT=3
 VALIDATOR_QUORUM_REQUIRED=2
+```
+
+### Database connection pool sizing
+
+The API and BullMQ workers in a process share one Prisma client
+(`src/utils/prisma.ts`), including raw `$queryRaw` callers. Each process opens
+at most `DATABASE_CONNECTION_LIMIT` Postgres connections (default 5), waiting at
+most `DATABASE_POOL_TIMEOUT_SECONDS` (default 10) for a free connection. Size
+the deployment so the global total stays under Postgres `max_connections`,
+leaving headroom for migrations and admin sessions:
+
+```text
+DATABASE_PROCESS_COUNT x DATABASE_CONNECTION_LIMIT <= DATABASE_MAX_CONNECTIONS < max_connections
+```
+
+For example, 6 processes against a Postgres with `max_connections=100`:
+`DATABASE_PROCESS_COUNT=6`, `DATABASE_MAX_CONNECTIONS=90` clamps each process
+to 15 connections (6 x 15 = 90). When in-flight operations exceed the
+per-process limit, a throttled `Prisma connection pool saturated` warning is
+logged with the in-flight count and limit.
+
+To verify the ceiling against a real Postgres, run the opt-in load test
+(fires 10x the connection limit in concurrent queries and samples
+`pg_stat_activity`):
+
+```bash
+RUN_PRISMA_POOL_LOAD_TEST=1 DATABASE_URL=postgresql://... \
+  npx jest tests/integration/prisma-pool-load.test.ts --runInBand
 ```
 
 Completed jobs are capped independently for each BullMQ queue. Failed jobs remain

@@ -1,3 +1,4 @@
+import { resolvePrismaPoolConfig } from '../utils/prismaPool.js';
 import { resolveJwtSecret } from './jwtSecret.js';
 
 const nodeEnv = process.env.NODE_ENV || 'development';
@@ -9,6 +10,7 @@ export default {
   database: {
     url:
       process.env.DATABASE_URL || 'postgresql://ecotask:ecotask@localhost:5432/ecotask',
+    pool: resolvePrismaPoolConfig(),
   },
   redis: { url: process.env.REDIS_URL || 'redis://localhost:6379' },
   queueRetention: {
